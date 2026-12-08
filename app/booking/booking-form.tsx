@@ -2,31 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CuppaChange } from "@/types/cuppa";
-import { BASE_AMOUNT_MINOR, CURRENCY, money } from "@/lib/booking";
-
-type Result = {
-  orderId: string;
-  totalMinor: number;
-  currency: string;
-  esim: null | {
-    plan: string;
-    destination: string;
-    quantity: number;
-    unitMinor: number;
-    lineMinor: number;
-    cuppaCostMinor: number | null;
-    fulfilments: Array<{ id: string; status: string; item: string; billing?: string }>;
-  };
-};
+import { BASE_AMOUNT_MINOR, CURRENCY, MAX_TRANSFERS, money } from "@/lib/booking";
 
 export function BookingForm({ publishableKey }: { publishableKey: string }) {
   const esim = useRef<HTMLElement>(null);
   const [where, setWhere] = useState("");
   const [travellers, setTravellers] = useState(1);
   const [email, setEmail] = useState("");
+  const [transfers, setTransfers] = useState(1);
   const [choice, setChoice] = useState<CuppaChange | null>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // The picker reports the plan, its price and the line for all travellers.
@@ -36,11 +21,13 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
     const onChange = (event: Event) => {
       const detail = (event as CustomEvent<CuppaChange>).detail;
       setChoice(detail.offerId ? detail : null);
-      setResult(null);
     };
     el.addEventListener("cuppa:change", onChange);
     return () => el.removeEventListener("cuppa:change", onChange);
   }, []);
+
+  const base = BASE_AMOUNT_MINOR * transfers;
+  const total = base + (choice?.line.amountMinor ?? 0);
 
   const pay = async () => {
     setBusy(true);
@@ -51,6 +38,7 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
+          transfers,
           offerId: choice?.offerId ?? null,
           quantity: choice?.quantity ?? travellers,
           destination: choice?.destination,
@@ -59,10 +47,9 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(`${json.error?.code}: ${json.error?.message}`);
-      setResult(json as Result);
+      window.location.assign(json.url); // Stripe Checkout
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
       setBusy(false);
     }
   };
@@ -78,6 +65,14 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
           <label>
             Where are you going?
             <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Japan, the Philippines, JP…" />
+          </label>
+          <label>
+            Airport transfers
+            <select value={transfers} onChange={(e) => setTransfers(Number(e.target.value))}>
+              {Array.from({ length: MAX_TRANSFERS }, (_, i) => (
+                <option key={i + 1}>{i + 1}</option>
+              ))}
+            </select>
           </label>
           <label>
             Travellers
@@ -96,8 +91,8 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
 
       <div className="panel">
         <div className="line">
-          <span>Airport transfer</span>
-          <span>{money(BASE_AMOUNT_MINOR)}</span>
+          <span>Airport transfer × {transfers}</span>
+          <span>{money(base)}</span>
         </div>
 
         {/* Hidden until a destination is recognised; then shows the partner's plans for it. */}
@@ -107,7 +102,7 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
           destination={where}
           currency={CURRENCY}
           quantity={travellers}
-          base-amount={BASE_AMOUNT_MINOR}
+          base-amount={base}
           total-target="#booking-total"
         />
 
@@ -122,58 +117,15 @@ export function BookingForm({ publishableKey }: { publishableKey: string }) {
         <div className="total">
           <span>Total</span>
           {/* The picker keeps this text at base + eSIM line (total-target). */}
-          <span id="booking-total">{money(BASE_AMOUNT_MINOR)}</span>
+          <span id="booking-total">{money(total)}</span>
         </div>
-        <p className="note">Payment is faked in this demo. Your server would charge the total with your own provider.</p>
+        <p className="note">You pay on Stripe in test mode: use card 4242 4242 4242 4242, any future date and any CVC.</p>
         <button onClick={pay} disabled={busy || !email}>
-          {busy ? "Paying…" : "Pay"}
+          {busy ? "Opening Stripe…" : "Pay with Stripe"}
         </button>
       </div>
 
       {error && <p className="warn">{error}</p>}
-      {result && (
-        <div className="panel">
-          <h2 style={{ marginTop: 0 }}>Booking {result.orderId}</h2>
-          <div className="line">
-            <span>Charged (by the partner)</span>
-            <b>{money(result.totalMinor, result.currency)}</b>
-          </div>
-          {result.esim ? (
-            <>
-              <div className="line">
-                <span>
-                  eSIM line: {result.esim.quantity} × {money(result.esim.unitMinor)} (priced on the server)
-                </span>
-                <span>{money(result.esim.lineMinor)}</span>
-              </div>
-              {result.esim.cuppaCostMinor !== null && (
-                <div className="line note">
-                  <span>Cuppa&apos;s price to the partner (drawn from prepaid credit in live mode)</span>
-                  <span>{money(result.esim.cuppaCostMinor)}</span>
-                </div>
-              )}
-              <table>
-                <tbody>
-                  {result.esim.fulfilments.map((f) => (
-                    <tr key={f.id}>
-                      <td>{f.item}</td>
-                      <td>
-                        <code>{f.id}</code>
-                      </td>
-                      <td>
-                        {f.status} · billing {f.billing ?? "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="note">With a test key nothing is bought: status shows as delivered and billing as not_charged.</p>
-            </>
-          ) : (
-            <p className="note">No eSIM on this booking.</p>
-          )}
-        </div>
-      )}
     </>
   );
 }

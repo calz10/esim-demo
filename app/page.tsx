@@ -8,9 +8,10 @@ export default function Home() {
     ["CUPPA_API_URL", process.env.CUPPA_API_URL ?? "(default) https://api.cuppa.so/v1"],
     ["NEXT_PUBLIC_CUPPA_PUBLISHABLE_KEY", set(process.env.NEXT_PUBLIC_CUPPA_PUBLISHABLE_KEY)],
     ["CUPPA_SECRET_KEY", set(process.env.CUPPA_SECRET_KEY)],
+    ["STRIPE_SECRET_KEY", set(process.env.STRIPE_SECRET_KEY)],
     [
       "NEXT_PUBLIC_CUPPA_HOSTED_PUBLISHABLE_KEY",
-      process.env.NEXT_PUBLIC_CUPPA_HOSTED_PUBLISHABLE_KEY?.trim() ? "set" : "(optional) hosted page uses the key above",
+      process.env.NEXT_PUBLIC_CUPPA_HOSTED_PUBLISHABLE_KEY?.trim() ? "set" : "(optional) only to take a real hosted order",
     ],
     ["NEXT_PUBLIC_CUPPA_SHOP_URL", process.env.NEXT_PUBLIC_CUPPA_SHOP_URL || "missing (only the shop link page needs it)"],
   ];
@@ -50,8 +51,8 @@ export default function Home() {
         </tbody>
       </table>
       <p className="note">
-        In the Cuppa dashboard, add this site&apos;s address (for example <code>http://localhost:3000</code> and your Vercel
-        URL) under Settings → Branding → Allowed origins. The picker only appears on those sites.
+        No site setup in the Cuppa dashboard: test keys show the picker on any site, and so do live keys unless you lock
+        them to your own sites under Settings → Branding → Allowed origins.
       </p>
     </>
   );

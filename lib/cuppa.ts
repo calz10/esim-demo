@@ -18,7 +18,10 @@ export class CuppaApiError extends Error {
 
 export interface CuppaOffer {
   offerId: string;
+  /** A country code, or the region's code for a regional plan. */
   destination: string;
+  /** Every country the plan works in (one for a country plan). */
+  countries?: string[];
   name: string;
   currency: string;
   retailAmountMinor: number;

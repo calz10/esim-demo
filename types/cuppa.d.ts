@@ -27,7 +27,10 @@ export interface CuppaCheckout {
   destination: string;
   plan: { name: string; detail: string };
   price: CuppaPrice;
-  url: string;
+  /** Cuppa's checkout page; null when checkout is a preview (a test key where checkout is live). */
+  url: string | null;
+  preview?: boolean;
+  message?: string | null;
   sessionId: string;
 }
 

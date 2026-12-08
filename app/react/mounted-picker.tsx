@@ -19,21 +19,20 @@ export function MountedPicker({ publishableKey }: { publishableKey: string }) {
   const [line, setLine] = useState<CuppaChange | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  // Mount once the loader script has defined window.CuppaEmbed.
+  // Mount once the loader script has run: whenDefined resolves after it defines
+  // <cuppa-esim>, and window.CuppaEmbed is set by then.
   useEffect(() => {
     if (!publishableKey) return;
     let cancelled = false;
-    const tryMount = () => {
-      if (cancelled || picker.current || !slot.current) return;
-      if (!window.CuppaEmbed) return void setTimeout(tryMount, 100);
+    customElements.whenDefined("cuppa-esim").then(() => {
+      if (cancelled || picker.current || !slot.current || !window.CuppaEmbed) return;
       picker.current = window.CuppaEmbed.mount(slot.current, {
         publishableKey,
         currency: "USD",
         onChange: (detail: CuppaChange) => setLine(detail.offerId ? detail : null),
       });
       setLoaded(true);
-    };
-    tryMount();
+    });
     return () => {
       cancelled = true;
       picker.current?.remove();
